@@ -268,8 +268,12 @@ async function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
-  main().catch((e) => {
+  try {
+    await main();
+  } catch (e) {
     console.error(e);
-    process.exit(1);
-  });
+    process.exitCode = 1;
+  } finally {
+    await db.end();
+  }
 }

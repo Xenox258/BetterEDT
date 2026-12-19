@@ -51,10 +51,12 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+        restart: true
     ports:
       - "${EDT_WEB_BIND:-127.0.0.1:13004}:80"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      # Vérifier aussi le chemin de l'API depuis le même Nginx que le navigateur.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/", "http://127.0.0.1/api/db-test"]
       interval: 45s
       timeout: 5s
       start_period: 15s
