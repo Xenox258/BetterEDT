@@ -1,0 +1,69 @@
+# Déploiement Git de BetterEDT. MariaDB et la synchronisation sont indépendantes.
+# BETTEREDT_RUNTIME désigne le dossier privé contenant db.js, data et logs.
+services:
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    user: node
+    environment:
+      NODE_ENV: production
+      PORT: "8000"
+    ports:
+      - "${EDT_API_BIND:-127.0.0.1:13005}:8000"
+    volumes:
+      - type: bind
+        source: ${BETTEREDT_RUNTIME}/db.js
+        target: /app/db.js
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BETTEREDT_RUNTIME}/data
+        target: /app/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BETTEREDT_RUNTIME}/logs
+        target: /app/logs
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/api/db-test"]
+      interval: 45s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 3s
+      retries: 3
+    mem_limit: 320m
+    cpus: 1.5
+    pids_limit: 100
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options: {max-size: "6m", max-file: "3"}
+
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${EDT_WEB_BIND:-127.0.0.1:13004}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 45s
+      timeout: 5s
+      start_period: 15s
+      start_interval: 2s
+      retries: 3
+    mem_limit: 96m
+    cpus: 0.75
+    pids_limit: 48
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
